@@ -77,6 +77,8 @@ brew install --cask chatgpt
 brew install --cask aqua-voice
 brew install --cask figma
 brew install --cask notion-calendar
+brew install --cask rex-app
+brew install --cask capsomnia
 
 # mysql GUI for mojave
 brew install --cask homebrew/cask-versions/sequel-pro-nightly
