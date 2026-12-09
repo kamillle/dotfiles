@@ -1,6 +1,7 @@
 #!/bin/sh
 
-read -p "start dev setup? (y/N): " yn
+printf 'start dev setup? (y/N): '
+read -r yn
 case "$yn" in
   [yY]*)
     ;;
@@ -9,7 +10,7 @@ case "$yn" in
     ;;
 esac
 
-if ! command -v brew &> /dev/null;then
+if ! command -v brew > /dev/null 2>&1; then
   echo "======= Install Homebrew ======="
   
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
@@ -86,17 +87,30 @@ echo "====== End ======"
 
 
 echo "====== Setup zsh ======"
-brew install zsh
+brew install zsh || exit 1
 brew install zsh-completions
 brew install zplug
 
-sudo sh -c "echo /opt/homebrew/bin/zsh >> /etc/shells"
-# change login shell
-chsh -s /opt/homebrew/bin/zsh
+zsh_prefix=$(brew --prefix zsh) || exit 1
+zsh_path="$zsh_prefix/bin/zsh"
+if [ ! -x "$zsh_path" ]; then
+  printf 'zsh が見つかりません (%s)\n' "$zsh_path" >&2
+  exit 1
+fi
 
-ln -snfv ${HOME}/dotfiles/config/.zshrc ${HOME}/
+if ! grep -Fxq "$zsh_path" /etc/shells; then
+  printf '%s\n' "$zsh_path" | sudo tee -a /etc/shells > /dev/null || exit 1
+fi
 
-source ${HOME}/.zshrc
+login_shell=$(dscl . -read "/Users/$(id -un)" UserShell 2>/dev/null)
+if [ "$login_shell" != "UserShell: $zsh_path" ]; then
+  if ! chsh -s "$zsh_path"; then
+    printf '%s\n' 'ログインシェルを変更できませんでした。macOS のログインパスワードを確認して、セットアップを再実行してください。' >&2
+    exit 1
+  fi
+fi
+
+ln -snfv "${HOME}/dotfiles/config/.zshrc" "${HOME}/" || exit 1
 echo "====== End ======"
 
 echo "====== Setup tmux ======"
@@ -153,5 +167,3 @@ echo "====== End ======"
 
 # macのキー長押し＝アクセント候補（文字バリエーション）表示を使わない
 defaults write -g ApplePressAndHoldEnabled -bool false
-
-source ${HOME}/.zshrc
