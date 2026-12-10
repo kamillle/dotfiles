@@ -7,7 +7,7 @@ cd dotfiles
 ./bin/setup.sh
 ```
 
-- `Brewfile` を使ってパッケージを一括管理し、`./bin/setup.sh` で Homebrew / `mas` / CLI / macOS 設定 / dotfiles シンボリックリンクをセットアップします。
+- `Brewfile` を使ってパッケージを一括管理し、`./bin/setup.sh` で Homebrew / `mas` / CLI / [Mozkey](https://github.com/koyasi777/mozkey) / macOS 設定 / dotfiles シンボリックリンクを並列セットアップします。
 - 主なオプション:
   - `./bin/setup.sh --yes` : 最初の確認プロンプトをスキップ
   - `./bin/setup.sh --dry-run` : 実環境を変更せず実行内容のみ確認

@@ -234,8 +234,129 @@ job_antigravity_cli() {
   curl -fsSL https://antigravity.google/cli/install.sh | bash
 }
 
+job_mozkey() {
+  local api_url="https://api.github.com/repos/koyasi777/mozkey/releases/latest"
+
+  if [[ "$DRY_RUN" == true ]]; then
+    printf '[dry-run] Fetch latest macOS universal .pkg from %s, verify SHA-256, and run: sudo installer -pkg <Mozkey.pkg> -target /\n' "$api_url"
+    return 0
+  fi
+
+  local tmp_dir
+  tmp_dir="$(mktemp -d)"
+  local json_file="${tmp_dir}/release.json"
+
+  if ! curl -fsSL "$api_url" -o "$json_file"; then
+    printf 'Failed to fetch Mozkey latest release metadata from %s\n' "$api_url" >&2
+    rm -rf "$tmp_dir"
+    return 1
+  fi
+
+  local parsed
+  if ! parsed="$(/usr/bin/osascript -l JavaScript - "$json_file" <<'JXA'
+ObjC.import("Foundation");
+ObjC.import("stdlib");
+function run(argv) {
+  var data = $.NSData.dataWithContentsOfFile(argv[0]);
+  var str = ObjC.unwrap($.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding));
+  var rel = JSON.parse(str);
+  var tag = (rel.tag_name || "").replace(/^v/, "");
+  var pkgAsset = null;
+  var sumsAsset = null;
+  var assets = rel.assets || [];
+  for (var i = 0; i < assets.length; i++) {
+    var a = assets[i];
+    if (a.name && /_macos_universal\.pkg$/.test(a.name)) pkgAsset = a;
+    if (a.name === "SHA256SUMS.txt") sumsAsset = a;
+  }
+  if (!tag || !pkgAsset || !pkgAsset.browser_download_url) $.exit(1);
+  var digest = (pkgAsset.digest || "").replace(/^sha256:/, "");
+  var sumsUrl = sumsAsset ? (sumsAsset.browser_download_url || "") : "";
+  return [tag, pkgAsset.name, pkgAsset.browser_download_url, digest, sumsUrl].join("\n");
+}
+JXA
+  )"; then
+    printf 'Failed to locate macOS universal .pkg asset in Mozkey latest release.\n' >&2
+    rm -rf "$tmp_dir"
+    return 1
+  fi
+
+  local version pkg_name pkg_url expected_sha256 sums_url
+  version="$(printf '%s\n' "$parsed" | sed -n '1p')"
+  pkg_name="$(printf '%s\n' "$parsed" | sed -n '2p')"
+  pkg_url="$(printf '%s\n' "$parsed" | sed -n '3p')"
+  expected_sha256="$(printf '%s\n' "$parsed" | sed -n '4p')"
+  sums_url="$(printf '%s\n' "$parsed" | sed -n '5p')"
+
+  # Mozkey PKG internal version maps X.Y.Z -> (100 + X).Y.Z (e.g. 1.3.0 -> 101.3.0)
+  local major rest internal_ver
+  major="${version%%.*}"
+  rest="${version#*.}"
+  internal_ver="$((100 + major)).${rest}"
+
+  local pkg_id installed_ver
+  for pkg_id in $(pkgutil --pkgs 2>/dev/null | grep -iE 'mozkey' || true); do
+    installed_ver="$(pkgutil --pkg-info "$pkg_id" 2>/dev/null | awk '/^version:/ {print $2}')"
+    if [[ "$installed_ver" == "$version" || "$installed_ver" == "$internal_ver" ]]; then
+      printf 'Mozkey v%s (%s: %s) is already installed.\n' "$version" "$pkg_id" "$installed_ver"
+      rm -rf "$tmp_dir"
+      return 0
+    fi
+  done
+
+  for plist in "/Library/Input Methods/Mozkey.app/Contents/Info.plist"; do
+    if [[ -f "$plist" ]]; then
+      installed_ver="$(defaults read "${plist%.plist}" CFBundleShortVersionString 2>/dev/null || true)"
+      if [[ "$installed_ver" == "$version" || "$installed_ver" == "$internal_ver" ]]; then
+        printf 'Mozkey v%s is already installed at %s.\n' "$version" "$(dirname "$(dirname "$plist")")"
+        rm -rf "$tmp_dir"
+        return 0
+      fi
+    fi
+  done
+
+  local pkg_file="${tmp_dir}/${pkg_name}"
+  printf 'Downloading %s...\n' "$pkg_url"
+  if ! curl -fL --retry 3 "$pkg_url" -o "$pkg_file"; then
+    printf 'Failed to download %s\n' "$pkg_url" >&2
+    rm -rf "$tmp_dir"
+    return 1
+  fi
+
+  if [[ -z "$expected_sha256" && -n "$sums_url" ]]; then
+    local sums_file="${tmp_dir}/SHA256SUMS.txt"
+    if curl -fsSL "$sums_url" -o "$sums_file"; then
+      expected_sha256="$(awk -v fn="$pkg_name" '$2 == fn || $2 == ("*" fn) {print $1; exit}' "$sums_file")"
+    fi
+  fi
+
+  if [[ -z "$expected_sha256" ]]; then
+    printf 'Refusing to install unsigned Mozkey PKG without a verifiable SHA-256 checksum.\n' >&2
+    rm -rf "$tmp_dir"
+    return 1
+  fi
+
+  local actual_sha256
+  actual_sha256="$(shasum -a 256 "$pkg_file" | awk '{print $1}')"
+  if [[ "$actual_sha256" != "$expected_sha256" ]]; then
+    printf 'SHA-256 mismatch for %s: expected %s, got %s\n' "$pkg_name" "$expected_sha256" "$actual_sha256" >&2
+    rm -rf "$tmp_dir"
+    return 1
+  fi
+
+  printf 'SHA-256 verified (%s). Installing %s...\n' "$actual_sha256" "$pkg_name"
+  if ! sudo installer -pkg "$pkg_file" -target /; then
+    printf 'Failed to install %s via sudo installer.\n' "$pkg_name" >&2
+    rm -rf "$tmp_dir"
+    return 1
+  fi
+
+  rm -rf "$tmp_dir"
+  printf 'Mozkey v%s installed. Log out and back in, then add "ひらがな（Mozkey）" in System Settings > Keyboard > Input Sources.\n' "$version"
+}
+
 job_macos_and_dirs() {
-  run_cmd mkdir -p "${HOME}/.config" "${HOME}/.config/mise" "${HOME}/.bundle" "${HOME}/ghq" || return 1
+  run_cmd mkdir -p "${HOME}/.config" "${HOME}/.config/mise/conf.d" "${HOME}/.bundle" "${HOME}/ghq" || return 1
 
   if [[ "$DRY_RUN" == true ]]; then
     "$DOTFILES_DIR/bin/macos.sh" --dry-run
@@ -250,6 +371,7 @@ phase2_parallel_install() {
   start_job "brew-bundle" job_brew_bundle
   start_job "xcode-mas" job_xcode_mas
   start_job "antigravity-cli" job_antigravity_cli
+  start_job "mozkey" job_mozkey
   start_job "macos-and-dirs" job_macos_and_dirs
 
   wait_jobs
@@ -265,7 +387,7 @@ setup_symlinks() {
     "config/.zshrc:${HOME}/.zshrc"
     "config/.tmux.conf:${HOME}/.tmux.conf"
     "karabiner:${HOME}/.config/karabiner"
-    "config/mise/config.toml:${HOME}/.config/mise/config.toml"
+    "config/mise/config.toml:${HOME}/.config/mise/conf.d/dotfiles.toml"
     "config/bundler:${HOME}/.bundle/config"
     "config/.vimrc:${HOME}/.vimrc"
     "config/.ideavimrc:${HOME}/.ideavimrc"
@@ -274,7 +396,8 @@ setup_symlinks() {
     "config/.default-npm-packages:${HOME}/.default-npm-packages"
   )
 
-  local entry src_rel src dest
+  local entry src_rel src dest backup_path ts
+  ts="$(date +%Y%m%d%H%M%S)"
   for entry in "${symlinks[@]}"; do
     src_rel="${entry%%:*}"
     dest="${entry#*:}"
@@ -286,7 +409,19 @@ setup_symlinks() {
       continue
     fi
 
+    if [[ -L "$dest" && "$(readlink "$dest")" == "$src" ]]; then
+      log "Symlink already up to date: ${dest} -> ${src}"
+      continue
+    fi
+
     run_cmd mkdir -p "$(dirname "$dest")" || { FINALIZE_FAILED=true; continue; }
+
+    if [[ -e "$dest" && ! -L "$dest" ]]; then
+      backup_path="${dest}.bak.${ts}"
+      log "Backing up existing path: ${dest} -> ${backup_path}"
+      run_cmd mv "$dest" "$backup_path" || { FINALIZE_FAILED=true; continue; }
+    fi
+
     run_cmd ln -snfv "$src" "$dest" || { FINALIZE_FAILED=true; continue; }
   done
 }
