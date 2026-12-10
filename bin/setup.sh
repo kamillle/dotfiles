@@ -72,6 +72,7 @@ brew install --cask notion
 brew install --cask 1password
 brew install --cask alt-tab
 brew install --cask cursor
+brew install --cask antigravity
 brew install --cask raycast
 brew install --cask chatgpt
 brew install --cask aqua-voice
@@ -163,6 +164,7 @@ ln -snfv ${HOME}/dotfiles/config/.default-npm-packages ${HOME}/
 brew install uv
 brew install codex
 curl -fsSL https://claude.ai/install.sh | bash
+curl -fsSL https://antigravity.google/cli/install.sh | bash
 curl -fsSL https://bun.sh/install | bash
 curl -fsSL https://get.pnpm.io/install.sh | sh -
 echo "====== End ======"
