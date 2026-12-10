@@ -72,7 +72,7 @@ configure_keyboard() {
   # キー長押し時のアクセント候補表示を無効化し、キーリピートを有効化する
   run_cmd defaults write -g ApplePressAndHoldEnabled -bool false
 
-  # キーリピート速度・リピート開始までの認識時間（最速クラス・実測値）
+  # キーリピート速度・リピート開始までの認識時間
   run_cmd defaults write -g KeyRepeat -int 2
   run_cmd defaults write -g InitialKeyRepeat -int 15
 
@@ -93,14 +93,14 @@ configure_keyboard() {
 configure_trackpad_and_mouse() {
   log "Configuring Trackpad & Mouse defaults..."
 
-  # トラックパッド・マウスのカーソル移動速度（実測値 3.0）
+  # トラックパッド・マウスのカーソル移動速度
   run_cmd defaults write -g com.apple.trackpad.scaling -float 3.0
   run_cmd defaults write -g com.apple.mouse.scaling -float 3.0
 
-  # ナチュラルスクロールを有効化（実測値 true）
+  # ナチュラルスクロールを有効化
   run_cmd defaults write -g com.apple.swipescrolldirection -bool true
 
-  # クリック圧を「弱い」に設定（実測値 0）
+  # クリック圧を「弱い」に設定
   run_cmd defaults write com.apple.AppleMultitouchTrackpad FirstClickThreshold -int 0
   run_cmd defaults write com.apple.AppleMultitouchTrackpad SecondClickThreshold -int 0
 
@@ -109,12 +109,12 @@ configure_trackpad_and_mouse() {
   run_cmd defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadRightClick -bool true
   run_cmd defaults -currentHost write -g com.apple.trackpad.enableSecondaryClick -bool true
 
-  # タップでクリック（現在値: 無効 / false・0。有効にする場合は true / 1 に変更）
+  # タップでクリック（有効にする場合は true / 1 に変更）
   run_cmd defaults write com.apple.AppleMultitouchTrackpad Clicking -bool false
   run_cmd defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool false
   run_cmd defaults -currentHost write -g com.apple.trackpad.tapBehavior -int 0
 
-  # 3本指ドラッグ（現在値: 無効 / false。有効にする場合は true に変更）
+  # 3本指ドラッグ（有効にする場合は true に変更）
   run_cmd defaults write com.apple.AppleMultitouchTrackpad TrackpadThreeFingerDrag -bool false
   run_cmd defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadThreeFingerDrag -bool false
 }
@@ -122,15 +122,15 @@ configure_trackpad_and_mouse() {
 configure_dock() {
   log "Configuring Dock defaults..."
 
-  # Dock を自動的に隠す（実測値 true）
+  # Dock を自動的に隠す
   run_cmd defaults write com.apple.dock autohide -bool true
   # Dock 表示までの遅延を 0 秒にする
   run_cmd defaults write com.apple.dock autohide-delay -float 0
   # Dock の開閉アニメーションを高速化する
   run_cmd defaults write com.apple.dock autohide-time-modifier -float 0.3
-  # Dock アイコンサイズ（実測値 41）
+  # Dock アイコンサイズ
   run_cmd defaults write com.apple.dock tilesize -int 41
-  # ウィンドウ最小化エフェクト（実測値 scale）
+  # ウィンドウ最小化エフェクト
   run_cmd defaults write com.apple.dock mineffect -string "scale"
   # 最近使ったアプリを Dock に表示しない
   run_cmd defaults write com.apple.dock show-recents -bool false
@@ -146,7 +146,7 @@ configure_finder_and_desktop() {
   # パスバー・ステータスバーを表示する
   run_cmd defaults write com.apple.finder ShowPathbar -bool true
   run_cmd defaults write com.apple.finder ShowStatusBar -bool true
-  # デフォルトの表示形式をリスト表示にする（実測値 Nlsv）
+  # デフォルトの表示形式をリスト表示にする
   run_cmd defaults write com.apple.finder FXPreferredViewStyle -string "Nlsv"
   # 拡張子変更時の警告を無効化する
   run_cmd defaults write com.apple.finder FXEnableExtensionChangeWarning -bool false
