@@ -67,6 +67,7 @@ cask "gcloud-cli"
 cask "tailscale-app"
 cask "codex"
 cask "claude-code"
+cask "grok-bot"
 
 # ==============================================================================
 # Mac App Store (mas)
